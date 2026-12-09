@@ -7,7 +7,12 @@ plugins {
 
 extensions.configure<ApplicationExtension> {
     namespace = "com.bharathvishal.wearablerecyclerviewsample"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
+
     defaultConfig {
         applicationId = "com.bharathvishal.sensorlistusingwearablerecyclerview"
         vectorDrawables {
@@ -15,8 +20,8 @@ extensions.configure<ApplicationExtension> {
         }
         minSdk = 25
         targetSdk = 37
-        versionCode = 128
-        versionName = "4.4"
+        versionCode = 135
+        versionName = "4.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures {
