@@ -18,386 +18,283 @@
 
 package com.bharathvishal.sensorlistusingwearablerecyclerview.Activities
 
-import android.annotation.SuppressLint
-import android.content.Context
-import android.hardware.Sensor
 import android.os.Bundle
-import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.MutatePriority
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Divider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.rotary.onPreRotaryScrollEvent
-import androidx.compose.ui.input.rotary.onRotaryScrollEvent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalScrollCaptureInProgress
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import androidx.wear.ambient.AmbientModeSupport
-import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScrollProgress
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.foundation.lazy.items
-import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
-import androidx.wear.compose.material.Chip
-import androidx.wear.compose.material.ChipDefaults
-import androidx.wear.compose.material.PositionIndicator
-import androidx.wear.compose.material.Scaffold
-import androidx.wear.compose.material.TimeText
-import androidx.wear.compose.material.Vignette
-import androidx.wear.compose.material.VignettePosition
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.material3.AppScaffold
+import androidx.wear.compose.material3.CardDefaults
+import androidx.wear.compose.material3.CircularProgressIndicator
+import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.ScrollIndicator
+import androidx.wear.compose.material3.SurfaceTransformation
+import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.TitleCard
+import androidx.wear.compose.material3.lazy.rememberTransformationSpec
+import androidx.wear.compose.material3.lazy.transformedHeight
+import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
+import androidx.wear.compose.ui.tooling.preview.WearPreviewFontScales
 import com.bharathvishal.sensorlistusingwearablerecyclerview.Utilities.InfoUtilities
 import com.bharathvishal.sensorlistusingwearablerecyclerview.theme.Material3AppTheme
 import com.bharathvishal.wearablerecyclerviewsample.R
-import kotlinx.coroutines.*
-import java.lang.ref.WeakReference
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.math.abs
 
-class MainActivityCompose : AppCompatActivity(), AmbientModeSupport.AmbientCallbackProvider,
-    CoroutineScope by MainScope() {
-    val ambientLogTag = "Ambient"
-    private lateinit var ambientController: AmbientModeSupport.AmbientController
-    private var activityContextMain: Context? = null
-
-    private var progressVisibilityVal = mutableStateOf(true)
-    private var lazyComposeViewVisibilityVal = mutableStateOf(false)
-    private var noSensorsOnDeviceVisVal = mutableStateOf(false)
-
-    private lateinit var sensorList: List<Sensor>
-
+class MainActivityCompose : AppCompatActivity(), AmbientModeSupport.AmbientCallbackProvider {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         setContent {
             Material3AppTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = Color.Black
-                ) {
-                    MainViewImplementation()
+                SensorListApp()
+            }
+        }
+
+        AmbientModeSupport.attach(this)
+    }
+
+    override fun getAmbientCallback(): AmbientModeSupport.AmbientCallback =
+        object : AmbientModeSupport.AmbientCallback() {}
+}
+
+private data class SensorItem(val name: String, val vendor: String)
+
+@Composable
+private fun SensorListApp() {
+    val context = LocalContext.current.applicationContext
+
+    //null while the sensors are loading
+    val sensors by produceState<List<SensorItem>?>(initialValue = null, context) {
+        value = withContext(Dispatchers.Default) {
+            InfoUtilities.getSensorDetails(context).map { SensorItem(it.name, it.vendor) }
+        }
+    }
+
+    AppScaffold {
+        SensorListScreen(sensors)
+    }
+}
+
+@Composable
+private fun SensorListScreen(
+    sensors: List<SensorItem>?,
+    listState: TransformingLazyColumnState = rememberTransformingLazyColumnState()
+) {
+    ScreenScaffold(
+        scrollIndicator = {
+            //Leave the indicator out of scrolling screenshots
+            if (!LocalScrollCaptureInProgress.current) {
+                ScrollIndicator(
+                    state = listState,
+                    modifier = Modifier.align(Alignment.CenterEnd)
+                )
+            }
+        }
+    ) { contentPadding ->
+        if (sensors == null) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        } else {
+            val layoutDirection = LocalLayoutDirection.current
+
+            SubcomposeLayout(modifier = Modifier.fillMaxSize()) { constraints ->
+                val header = subcompose("header") { SensorListHeader() }
+                    .first()
+                    .measure(constraints.copy(minHeight = 0))
+                val headerHeight = header.height.toDp()
+
+                val cards = subcompose("cards") {
+                    SensorCardList(
+                        sensors = sensors,
+                        listState = listState,
+                        contentPadding = PaddingValues(
+                            start = contentPadding.calculateStartPadding(layoutDirection),
+                            top = headerHeight,
+                            end = contentPadding.calculateEndPadding(layoutDirection),
+                            bottom = contentPadding.calculateBottomPadding()
+                        )
+                    )
+                }.first().measure(constraints)
+
+                layout(constraints.maxWidth, constraints.maxHeight) {
+                    cards.place(0, 0)
+                    //Drawn over the cards, so they fade out as they scroll behind it
+                    header.place(0, 0)
                 }
             }
         }
-
-        try {
-            activityContextMain = this
-            ambientController = AmbientModeSupport.attach(this)
-
-            sensorList = ArrayList()
-
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-
-        displayHideProgressBar(true)
-
-        //Coroutine to get sensors
-        getSensors(activityContextMain!!)
     }
+}
 
-    override fun getAmbientCallback(): AmbientModeSupport.AmbientCallback {
-        return AmbientCallback()
-    }
+@Composable
+private fun SensorCardList(
+    sensors: List<SensorItem>,
+    listState: TransformingLazyColumnState,
+    contentPadding: PaddingValues
+) {
+    val transformationSpec = rememberTransformationSpec()
 
-
-    private inner class AmbientCallback : AmbientModeSupport.AmbientCallback() {
-        override fun onEnterAmbient(ambientDetails: Bundle?) {
-            super.onEnterAmbient(ambientDetails)
-            try {
-                Log.d(ambientLogTag, "Ambient mode entered")
-                Log.d(ambientLogTag, "isAmbient : " + ambientController.isAmbient)
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
-
-
-        override fun onExitAmbient() {
-            super.onExitAmbient()
-            try {
-                Log.d(ambientLogTag, "Ambient mode exited")
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
-    }
-
-    @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
-    @Composable
-    fun MainViewImplementation() {
-        Column {
-            Box(
-                modifier = Modifier
-                    .padding(1.dp)
-                    .fillMaxWidth()
-                    .fillMaxHeight()
-            ) {
-                CardViewMain()
-            }
-        }
-    }
-
-    @Composable
-    fun CardViewMain() {
-        Column {
-            Spacer(modifier = Modifier.padding(top = 1.dp))
-            Card(
-                modifier = Modifier
-                    .padding(1.dp)
-                    .fillMaxWidth()
-                    .fillMaxHeight(),
-                colors = CardDefaults.cardColors(
-                    containerColor = Color.Black
-                ),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .padding(8.dp)
-                        .fillMaxWidth()
-                        .fillMaxHeight(),
-                    verticalArrangement = Arrangement.Top,
-                    horizontalAlignment = Alignment.CenterHorizontally,
+    TransformingLazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        state = listState,
+        contentPadding = contentPadding
+    ) {
+        if (sensors.isEmpty()) {
+            item {
+                Text(
+                    text = stringResource(R.string.no_sensors_on_your_wearable_device),
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodyMedium
                 )
-                {
-                    ScalingLazyColumnComposable(lazyComposeViewVisibilityVal.value)
-                }//end of column
-            }//end of card
-        }//end of outer column
-    }//end of card view main
+            }
+        }
 
-    @Composable
-    fun LogoAndAppNameComposable() {
-        Spacer(modifier = Modifier.padding(top = 1.dp))
+        items(sensors) { sensor ->
+            TitleCard(
+                title = {
+                    Text(
+                        text = sensor.name,
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        val scale = centerZoomScale(scrollProgress)
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .transformedHeight(this, transformationSpec)
+                    .minimumVerticalContentPadding(
+                        top = 0.dp,
+                        bottom = CardDefaults.minimumVerticalListContentPadding
+                    )
+                    .heightIn(min = 1.dp),
+                transformation = SurfaceTransformation(transformationSpec)
+            ) {
+                Text(
+                    text = sensor.vendor,
+                    style = MaterialTheme.typography.bodyExtraSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
 
+//Scale of the cards at the top and bottom edges of the screen
+private const val EDGE_CARD_SCALE = 0.8f
+
+//Full size in the middle of the screen, shrinking evenly to EDGE_CARD_SCALE at the edges
+private fun centerZoomScale(progress: TransformingLazyColumnItemScrollProgress): Float {
+    val cardCenter = (progress.topOffsetFraction + progress.bottomOffsetFraction) / 2f
+    //The position isn't known until the card has been placed
+    if (cardCenter.isNaN()) return 1f
+    val distanceFromCenter = (abs(cardCenter - 0.5f) * 2f).coerceIn(0f, 1f)
+    return lerp(1f, EDGE_CARD_SCALE, distanceFromCenter)
+}
+
+@Composable
+private fun SensorListHeader() {
+    val background = MaterialTheme.colorScheme.background
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    0f to background,
+                    0.56f to background,
+                    0.77f to background.copy(alpha = 0.9f),
+                    1f to background.copy(alpha = 0f)
+                )
+            )
+            .padding(top = 26.dp, bottom = 18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         Image(
             painter = painterResource(R.drawable.sensor_info_frg),
-            contentDescription = "Image Logo",
-            modifier = Modifier
-                .requiredHeight(35.dp)
-                .requiredWidth(35.dp)
-                .padding(1.dp)
+            contentDescription = null,
+            modifier = Modifier.size(18.dp)
         )
-
         Text(
-            text = "SENSOR LIST",
+            text = stringResource(R.string.sensor_list),
+            modifier = Modifier.semantics { heading() },
             textAlign = TextAlign.Center,
-            modifier = Modifier
-                .padding(1.dp)
-                .fillMaxWidth(),
-            color = Color.White,
-            fontSize = 10.sp,
-            style = MaterialTheme.typography.bodySmall
+            style = MaterialTheme.typography.labelSmall
         )
-
-        Divider(thickness = 0.5.dp, color = Color.White)
-        Spacer(modifier = Modifier.padding(top = 1.dp))
     }
+}
 
-    @Composable
-    fun ScalingLazyColumnComposable(visibilityState: Boolean) {
-        val listState = rememberScalingLazyListState()
-        val coroutineScope = rememberCoroutineScope()
-
-        if (visibilityState) {
-            Scaffold(
-                positionIndicator = {
-                    PositionIndicator(scalingLazyListState = listState)
-                }
-            ) {
-                val focusRequester = remember { FocusRequester() }
-                ScalingLazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .fillMaxHeight()
-                        .onRotaryScrollEvent {
-                            coroutineScope.launch {
-                                listState.scrollBy(it.verticalScrollPixels)
-                                listState.animateScrollBy(0f)
-                            }
-                            true
-                        }
-                        .focusRequester(focusRequester)
-                        .focusable(),
-                    contentPadding = PaddingValues(1.dp),
-                    verticalArrangement = Arrangement.spacedBy(1.dp),
-                    state = listState
-                ) {
-                    item {
-                        Spacer(modifier = Modifier.padding(top = 1.dp))
-
-                        Image(
-                            painter = painterResource(R.drawable.sensor_info_frg),
-                            contentDescription = "Image Logo",
-                            modifier = Modifier
-                                .requiredHeight(40.dp)
-                                .requiredWidth(40.dp)
-                                .padding(1.dp)
-                        )
-                    }
-                    item {
-                        Text(
-                            text = "SENSOR LIST",
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .padding(1.dp)
-                                .fillMaxWidth(),
-                            color = Color.White,
-                            fontSize = 10.sp,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    item {
-                        Divider(thickness = 0.5.dp, color = Color.White)
-                        Spacer(modifier = Modifier.padding(top = 1.dp))
-                    }
-                    item {
-                        CircularProgressAnimated(progressVisibilityVal.value)
-                    }
-                    item {
-                        NoSensorsOnWearableDeviceComposable(noSensorsOnDeviceVisVal.value)
-                    }
-
-                    if (sensorList != null) {
-                        items(sensorList) { item ->
-                            ComposableCardViewSensor(item.name, item.vendor)
-                        }
-                    }
-                }
-                LaunchedEffect(Unit) { focusRequester.requestFocus() }
-            }
-        }
-    }
-
-
-    @Composable
-    private fun CircularProgressAnimated(visibilityState: Boolean) {
-        if (visibilityState) {
-            CircularProgressIndicator(color = Color.White)
-        }
-    }
-
-    @Composable
-    private fun NoSensorsOnWearableDeviceComposable(visibilityState: Boolean) {
-        if (visibilityState) {
-            Text(
-                text = "No sensors on your wearable device",
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
-                color = Color.White,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1
+@WearPreviewDevices
+@Composable
+private fun SensorListScrolledPreview() {
+    Material3AppTheme(dynamicColor = false) {
+        AppScaffold {
+            SensorListScreen(
+                sensors = List(10) { SensorItem("Sensor ${it + 1}", "Sample vendor") },
+                listState = rememberTransformingLazyColumnState(initialAnchorItemIndex = 4)
             )
         }
     }
+}
 
-    @Composable
-    fun ComposableCardViewSensor(
-        sensorName: String,
-        sensorVendor: String,
-    ) {
-        Card(
-            modifier = Modifier
-                .padding(1.dp, 1.dp, 1.dp, 1.dp)
-                .fillMaxWidth()
-                .wrapContentHeight(),
-            colors = CardDefaults.cardColors(
-                containerColor = Color.Black
-            ),
-            elevation = CardDefaults.cardElevation(
-                defaultElevation = 1.dp
-            ),
-            shape = RoundedCornerShape(8.dp)
-        ) {
-
-            Column(Modifier.padding(4.dp)) {
-                Text(
-                    text = sensorName,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White,
-                    fontSize = 11.sp,
-                    maxLines = 1
+@WearPreviewDevices
+@WearPreviewFontScales
+@Composable
+private fun SensorListPreview() {
+    Material3AppTheme(dynamicColor = false) {
+        AppScaffold {
+            SensorListScreen(
+                listOf(
+                    SensorItem("Accelerometer", "Sample vendor"),
+                    SensorItem("Gyroscope", "Sample vendor"),
+                    SensorItem("Heart rate sensor", "Sample vendor")
                 )
-                Text(
-                    text = sensorVendor,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                    color = Color.White,
-                    fontSize = 9.sp,
-                    style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1
-                )
-            }
-        }
-    }
-
-
-    private fun displayHideProgressBar(show: Boolean?) {
-        if (show == true) {
-            progressVisibilityVal.value = true
-            lazyComposeViewVisibilityVal.value = false
-        } else {
-            progressVisibilityVal.value = false
-            lazyComposeViewVisibilityVal.value = true
-        }
-    }
-
-    private fun getSensors(context: Context) {
-        val contextRef: WeakReference<Context> = WeakReference(context)
-
-        //Coroutine
-        launch(Dispatchers.Default) {
-            try {
-                val contextInner = contextRef.get()
-
-                if (contextInner != null) {
-                    sensorList = InfoUtilities.getSensorDetails(contextInner).toMutableList()
-                }
-
-                //UI Thread
-                withContext(Dispatchers.Main) {
-                    noSensorsOnDeviceVisVal.value = sensorList?.size!! <= 0
-                    displayHideProgressBar(false)
-                }
-            } catch (e: java.lang.Exception) {
-                e.printStackTrace()
-            }
-        }
-    }
-
-
-    //Preview for jetpack composable view
-    @Preview(showBackground = true)
-    @Composable
-    fun DefaultPreview() {
-        Material3AppTheme {
-            MainViewImplementation()
-            //ComposableCardViewSensor("App new", "com.com.com")
+            )
         }
     }
 }

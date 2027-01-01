@@ -9,7 +9,7 @@ extensions.configure<ApplicationExtension> {
     namespace = "com.bharathvishal.wearablerecyclerviewsample"
     compileSdk {
         version = release(37) {
-            minorApiLevel = 1
+            minorApiLevel = 2
         }
     }
 
@@ -20,8 +20,8 @@ extensions.configure<ApplicationExtension> {
         }
         minSdk = 25
         targetSdk = 37
-        versionCode = 135
-        versionName = "4.5"
+        versionCode = 139
+        versionName = "4.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures {
@@ -73,14 +73,11 @@ dependencies {
     implementation(libs.google.android.material)
     implementation(libs.androidx.constraintlayout)
     implementation(libs.androidx.compose.foundation)
-    implementation(libs.androidx.compose.material)
     testImplementation(libs.junit)
     implementation(libs.glide)
     annotationProcessor(libs.glide.compiler)
     androidTestImplementation(libs.androidx.espresso.core)
     implementation(libs.androidx.cardview)
-    implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.compose.material3.windowsize)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
     androidTestImplementation(libs.androidx.ui.test.junit4)
@@ -88,7 +85,6 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.core.splashscreen)
     implementation(libs.androidx.compose.material.material.icons)
-    implementation(libs.google.accompanist.accompanist)
     implementation(libs.androidx.biometric)
     implementation(libs.playservices.wearable)
     implementation(libs.androidx.recyclerview)
@@ -96,6 +92,8 @@ dependencies {
     implementation(libs.androidx.wear)
     compileOnly(libs.google.android.wearable)
     implementation(libs.google.android.support.wearable)
+    implementation(libs.androidx.wear.compose.material3)
+    implementation(libs.androidx.wear.compose.ui.tooling)
 }
 
 
