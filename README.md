@@ -44,7 +44,7 @@ Wear OS 2.x
 
 &nbsp;
 ### Android Studio Version : 
-Android Studio Rabbit 3 | 2026.2.3
+Android Studio Rabbit 3 | 2026.2.3 Patch 1
 
 
 
@@ -63,5 +63,5 @@ Android is a trademark of Google LLC. WEAR OS BY GOOGLE is a trademark of Google
 
 
 
-© 2019-2026. Developed by Bharath Vishal G (https://github.com/BharathVishal). Thank you. :slightly_smiling_face:
+© 2019-2027. Developed by Bharath Vishal G (https://github.com/BharathVishal). Thank you. :slightly_smiling_face:
 
